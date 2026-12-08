@@ -7,6 +7,7 @@ import java.util.Properties
  *
  * master:   oap.project.version.branch = <version>,                       buildNumber = <version>
  * <branch>: oap.project.version.branch = <version>-<branch>-<counter>,    buildNumber = <version>-<branch>-<counter>
+ *           (<branch> without the feature/ prefix, other '/' -> '-': a maven version cannot contain '/')
  */
 tasks.register( "teamcityVersion" ) {
     group = "teamcity"
@@ -40,7 +41,9 @@ tasks.register( "teamcityVersion" ) {
         val branch = gitBranch.get()
         if( branch == "HEAD" ) throw GradleException( "detached HEAD: cannot determine the git branch, check out the branch before teamcityVersion" )
 
-        val branchSuffix = if( branch == "master" || branch == "refs/heads/master" ) "" else "-$branch"
+        // a maven version cannot contain '/': feature/x -> x, any other '/' -> '-'
+        val branchName = branch.removePrefix( "refs/heads/" ).removePrefix( "feature/" ).replace( "/", "-" )
+        val branchSuffix = if( branchName == "master" ) "" else "-$branchName"
         val counterSuffix = if( branchSuffix.isEmpty() ) "" else "-$counter"
 
         println( "##teamcity[setParameter name='oap.project.name' value='${escape( projectName )}']" )
