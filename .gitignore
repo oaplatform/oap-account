@@ -20,4 +20,7 @@ hs_err_pid*
 .flattened-pom.xml
 .DS_Store
 .idea
-CLAUDE.md
+
+build/
+.gradle/
+.kotlin/

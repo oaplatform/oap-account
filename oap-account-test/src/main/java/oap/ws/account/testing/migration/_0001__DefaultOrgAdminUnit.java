@@ -27,11 +27,13 @@ package oap.ws.account.testing.migration;
 import com.mongodb.client.MongoDatabase;
 import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.ReplaceOptions;
-import io.mongock.api.annotations.ChangeUnit;
-import io.mongock.api.annotations.Execution;
-import io.mongock.api.annotations.RollbackExecution;
+import io.flamingock.api.annotations.Apply;
+import io.flamingock.api.annotations.Change;
+import io.flamingock.api.annotations.Rollback;
+import io.flamingock.api.annotations.TargetSystem;
 import oap.id.Identifier;
 import oap.id.StringIdentifierBuilder;
+import oap.storage.mongo.MongoClient;
 import oap.ws.account.User;
 import org.bson.Document;
 import org.joda.time.DateTimeUtils;
@@ -40,8 +42,10 @@ import java.util.Map;
 
 import static oap.id.Identifier.Option.COMPACT;
 
-@ChangeUnit( id = "DefaultOrgAdminUnit", order = "1", systemVersion = "1" )
-public class DefaultOrgAdminUnit {
+@SuppressWarnings( "checkstyle:TypeName" )
+@TargetSystem( id = MongoClient.TARGET_SYSTEM )
+@Change( id = "DefaultOrgAdminUnit", author = "oap-account", transactional = false )
+public class _0001__DefaultOrgAdminUnit {
     public static final String ORGADMIN_EMAIL = "orgadmin@admin.com";
     public static final String ORGADMIN_ID = Identifier.generate( ORGADMIN_EMAIL, StringIdentifierBuilder.DEFAULT_ID_SIZE, _ -> false, 0, COMPACT );
     public static final String ORGADMIN_PASSWORD = "Xenoss123";
@@ -50,8 +54,8 @@ public class DefaultOrgAdminUnit {
     public static final String SYSTEMADMIN_ID = Identifier.generate( SYSTEMADMIN_EMAIL, StringIdentifierBuilder.DEFAULT_ID_SIZE, _ -> false, 0, COMPACT );
     public static final String SYSTEMADMIN_PASSWORD = "Xenoss123";
 
-    @Execution
-    public void execution( MongoDatabase mongoDatabase ) {
+    @Apply
+    public void apply( MongoDatabase mongoDatabase ) {
         mongoDatabase.getCollection( "users" )
             .replaceOne( Filters.eq( "_id", ORGADMIN_ID ),
                 new Document( Map.of(
@@ -92,7 +96,7 @@ public class DefaultOrgAdminUnit {
                 ) ), new ReplaceOptions().upsert( true ) );
     }
 
-    @RollbackExecution
+    @Rollback
     public void rollback( MongoDatabase mongoDatabase ) {
 
     }

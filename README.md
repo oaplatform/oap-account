@@ -18,16 +18,37 @@ It provides APIs and implementations for handling user accounts, social login in
 
 ### Prerequisites
 
-- Java 22+
-- Maven 3.8+
+- Java 25
+- Gradle 9.9+ (wrapper included, use `./gradlew` / `gradlew.bat`)
 
 ### Installation
 
-To include in your Maven project:
+Gradle:
+
+```kotlin
+dependencies {
+    implementation("oap:oap-account:<version>")
+    testImplementation("oap:oap-account-test:<version>")
+}
+```
+
+Maven:
 
 ```xml
 <dependency>
   <groupId>oap</groupId>
   <artifactId>oap-account</artifactId>
-  <version>${oap.project.version}</version>
+  <version>${oap-account.version}</version>
 </dependency>
+```
+
+## Build
+
+```bash
+./gradlew build              # compile, checkstyle, tests, jars
+./gradlew build -x test      # skip tests
+./gradlew publishToMavenLocal
+./gradlew publish -Poap.repository.user=... -Poap.repository.password=...
+```
+
+The project version is `version` in `gradle.properties`, the OAP framework version is `oap` in `gradle/libs.versions.toml`.

@@ -32,6 +32,8 @@ import oap.ws.account.testing.SecureWSHelper;
 import oap.ws.account.utils.TfaUtils;
 import oap.ws.sso.interceptor.ThrottleLoginInterceptor;
 import org.eclipse.jetty.client.HttpClient;
+import org.joda.time.DateTime;
+import org.joda.time.DateTimeZone;
 import org.testng.annotations.Test;
 
 import java.util.Map;
@@ -201,13 +203,16 @@ public class AuthWSTest extends IntegratedTest {
 
 //        HttpAsserts.reset();
 
+        // SSO cookies carry Expires (no Max-Age); Set-Cookie Expires has a precision of one second
+        DateTime now = new DateTime( DateTimeZone.UTC ).withMillisOfSecond( 0 );
+
         assertPost( accountFixture.httpUrl( "/auth/login" ), "{  \"email\": \"admin@admin.com\",  \"password\": \"pass\"}", Http.ContentType.APPLICATION_JSON )
             .isOk()
             .cookies( cons -> cons
                 .cookie( SSO.AUTHENTICATION_KEY )
-                .maxAge().isBetween( 118, 118 + 10 ) )
+                .expiresAfter( now.plusSeconds( 118 ) ) )
             .cookies( cons -> cons
                 .cookie( SSO.REFRESH_TOKEN_KEY )
-                .maxAge().isBetween( 2591998, 2591998 + 10 ) );
+                .expiresAfter( now.plusSeconds( 2591998 ) ) );
     }
 }
