@@ -44,7 +44,7 @@ No OpenAPI spec is generated at build time (`oap-ws-openapi-maven-plugin` no lon
   (`"oap:<artifactId>:${libs.versions.oap.get()}"` in the module build files).
   Bumping oap = change this one value (and bump the project version, see above).
 - **Third-party versions** — explicit entries in `gradle/libs.versions.toml`
-  (restfb, google-api-client, google-oauth-client, auth0, java-jwt, awssdk, gson, flamingock, lombok, interp4j, checkstyle).
+  (restfb, google-api-client, google-oauth-client, auth0, java-jwt, awssdk, gson, flamingock, bouncycastle, lombok, interp4j, checkstyle).
 - **No `oap-dependencies` BOM / platform** — do not add `platform(...)`/`enforcedPlatform(...)` or strict
   constraints from it. Transitive versions come from the published oap POMs (they carry resolved versions).
   A library used directly in this repo gets its own explicit version in the catalog.
@@ -77,6 +77,7 @@ Services, their constructor parameters, and cross-service references are declare
 - Values like JWT secrets, mail sender, Mongo crash-dump path are placeholder `"change me"` in this repo — real deployments override them; don't treat the placeholders as bugs.
 - The default organization (`DFLT`) is seeded on `OrganizationStorage.start()` and kept in sync on every boot when `defaultOrganizationReadOnly` is true.
 - There is **no default system admin** in the database. The super admin is **god mode** (`GodMode`, service `god-mode`, enabled by default): a virtual user (id `god`, email `god@localhost`, roles `{SYSTEM=ADMIN, DFLT=ADMIN}`) that is never stored. `GET /auth/god-mode/challenge` returns a one-time challenge id, its password is written to the server log only (WARN); `POST /auth/god-mode` `{challenge, password}` logs in. `DefaultUserProvider`/`JwtUserAuthenticator`/`AuthWS` resolve god through `GodMode` before `UserStorage`; `UserStorage` rejects the god id/email. Runtime switch: `AdminWS` `GET /admin/god-mode`, `POST /admin/god-mode/enable|disable` (disable drops challenges and invalidates god tokens).
+- Passwords: `User.password` is an Argon2id PHC hash (`$argon2id$v=19$m=..,t=..,p=..$salt$hash`, bouncycastle). Hashing goes only through the abstract service `password-hasher` (`PasswordHasher`, injected into `UserStorage`: `hashPassword`, `authenticate`, `passwd`, `createUser`) — there is no static hash helper on `User`/`UserData`. Default implementation `password-hasher-argon2id` rejects legacy MD5 hashes; `password-hasher-argon2id-md5-migration` (disabled by default) accepts them and `UserStorage.authenticate` rehashes on login (`needsRehash`). See README "Password hashing".
 - Tests: the admin `xenoss@xenoss.io` / `Xenoss123` (`AbstractAccountFixture.DEFAULT_ADMIN_EMAIL`) is test data seeded by the `_0001__DefaultOrgAdminUnit` Flamingock change; `AbstractAccountFixture.assertGodModeLogin()` logs in as god, `withGodMode(false)` disables it.
 
 ## Web service (WS) layer conventions

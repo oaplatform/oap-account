@@ -16,7 +16,6 @@ import lombok.EqualsAndHashCode;
 import lombok.ToString;
 import oap.json.ext.Ext;
 import oap.json.properties.PropertiesDeserializer;
-import oap.util.Hash;
 import oap.ws.sso.UserProvider;
 import org.joda.time.DateTime;
 import tools.jackson.databind.annotation.JsonDeserialize;
@@ -56,10 +55,6 @@ public class UserData implements oap.ws.sso.User, Serializable {
     @JsonCreator
     public UserData( User user ) {
         this.user = user;
-    }
-
-    public static String encrypt( String password ) {
-        return Hash.md5( password );
     }
 
     @Override
@@ -148,8 +143,8 @@ public class UserData implements oap.ws.sso.User, Serializable {
         return this;
     }
 
-    public boolean authenticate( String password ) {
-        return !banned && user.confirmed && user.passwordMatches( password );
+    public boolean authenticate( String password, PasswordHasher passwordHasher ) {
+        return !banned && user.confirmed && password != null && passwordHasher.matches( password, user.password );
     }
 
     public boolean authenticate( String accessKey, String apiKey ) {
@@ -167,11 +162,6 @@ public class UserData implements oap.ws.sso.User, Serializable {
 
     public boolean belongsToOrganization( String organizationId ) {
         return roles.containsKey( organizationId );
-    }
-
-    public UserData encryptPassword( String password ) {
-        this.user.encryptPassword( password );
-        return this;
     }
 
     public UserData confirm( boolean status ) {

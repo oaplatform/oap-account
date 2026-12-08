@@ -34,7 +34,7 @@ import io.flamingock.api.annotations.TargetSystem;
 import oap.id.Identifier;
 import oap.id.StringIdentifierBuilder;
 import oap.storage.mongo.MongoClient;
-import oap.ws.account.User;
+import oap.ws.account.Argon2idPasswordHasher;
 import org.bson.Document;
 import org.joda.time.DateTimeUtils;
 
@@ -61,6 +61,8 @@ public class _0001__DefaultOrgAdminUnit {
     public static final String ADMIN_ID = Identifier.generate( ADMIN_EMAIL, StringIdentifierBuilder.DEFAULT_ID_SIZE, _ -> false, 0, COMPACT );
     public static final String ADMIN_PASSWORD = "Xenoss123";
 
+    private static final Argon2idPasswordHasher PASSWORD_HASHER = new Argon2idPasswordHasher();
+
     @Apply
     public void apply( MongoDatabase mongoDatabase ) {
         mongoDatabase.getCollection( "users" )
@@ -72,7 +74,7 @@ public class _0001__DefaultOrgAdminUnit {
                             "firstName", "Johnny",
                             "lastName", "Walker",
                             "email", ORGADMIN_EMAIL,
-                            "password", User.encrypt( ORGADMIN_PASSWORD ),
+                            "password", PASSWORD_HASHER.hash( ORGADMIN_PASSWORD ),
                             "confirmed", true,
                             "defaultOrganization", "DFLT",
                             "apiKey", "pz7r93Hh8ssbcV1Qhxsopej18ng2Q"
@@ -91,7 +93,7 @@ public class _0001__DefaultOrgAdminUnit {
                             "firstName", "System",
                             "lastName", "Admin",
                             "email", SYSTEMADMIN_EMAIL,
-                            "password", User.encrypt( SYSTEMADMIN_PASSWORD ),
+                            "password", PASSWORD_HASHER.hash( SYSTEMADMIN_PASSWORD ),
                             "confirmed", true,
                             "defaultOrganization", "SYSTEM",
                             "apiKey", "qwfqwrqfdsgrwqewgreh4t2wrge43K"
@@ -110,7 +112,7 @@ public class _0001__DefaultOrgAdminUnit {
                             "firstName", "System",
                             "lastName", "Admin",
                             "email", ADMIN_EMAIL,
-                            "password", User.encrypt( ADMIN_PASSWORD ),
+                            "password", PASSWORD_HASHER.hash( ADMIN_PASSWORD ),
                             "confirmed", true,
                             "defaultOrganization", "SYSTEM"
                         ) ),

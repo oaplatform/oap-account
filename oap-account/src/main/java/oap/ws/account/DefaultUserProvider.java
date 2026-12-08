@@ -207,8 +207,7 @@ public class DefaultUserProvider implements oap.ws.sso.UserProvider {
             return Result.failure( UNAUTHENTICATED );
         }
 
-        Optional<UserData> authenticated = userStorage.get( idOrEmail )
-            .filter( u -> u.authenticate( password ) );
+        Optional<UserData> authenticated = userStorage.authenticate( idOrEmail, password );
 
         return getAuthenticationResult( idOrEmail, tfaCode, authenticated );
     }
