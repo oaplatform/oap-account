@@ -286,7 +286,7 @@ public abstract class AbstractAccountFixture<Self extends AbstractAccountFixture
 
     public UserData addUser( UserData userData ) {
         UserData cloned = Binder.json.clone( userData );
-        cloned.user.encryptPassword( cloned.user.password );
+        cloned.user.password = userStorage().hashPassword( cloned.user.password );
 
         return userStorage().store( cloned, Storage.MODIFIED_BY_SYSTEM );
     }

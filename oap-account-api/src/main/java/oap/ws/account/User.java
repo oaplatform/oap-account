@@ -13,7 +13,6 @@ import lombok.EqualsAndHashCode;
 import lombok.ToString;
 import oap.id.Id;
 import oap.json.ext.Ext;
-import oap.util.Hash;
 import oap.util.Strings;
 import oap.ws.openapi.OpenApiDescription;
 import oap.ws.sso.UserProvider;
@@ -99,14 +98,6 @@ public class User implements Serializable {
         this( id, email, firstName, lastName, null, false );
     }
 
-    public static String encrypt( String password ) {
-        if( password == null ) {
-            return null;
-        }
-
-        return Hash.md5( password );
-    }
-
     public static String organizationFromEmail( String email ) {
         return Strings.substringAfter( email, "@" );
     }
@@ -128,14 +119,6 @@ public class User implements Serializable {
         this.tfaEnabled = tfaEnabled;
         this.ext = ext;
         return this;
-    }
-
-    public void encryptPassword( String password ) {
-        this.password = password != null ? encrypt( password ) : null;
-    }
-
-    public boolean passwordMatches( @Nonnull String password ) {
-        return this.password != null && this.password.equals( encrypt( password ) );
     }
 
     public boolean isConfirmed() {

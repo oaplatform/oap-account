@@ -18,6 +18,7 @@ java-jwt = "4.4.0"
 awssdk = "2.40.5"
 gson = "2.13.2"
 flamingock = "1.4.5"
+bouncycastle = "1.87"
 
 [libraries]
 lombok = { module = "org.projectlombok:lombok", version.ref = "lombok" }
@@ -36,3 +37,5 @@ awssdk-secretsmanager = { module = "software.amazon.awssdk:secretsmanager", vers
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 # compile-time discovery of the Flamingock (Mongo migration) changes
 flamingock-processor = { module = "io.flamingock:flamingock-processor", version.ref = "flamingock" }
+# Argon2id password hashing (oap-account)
+bcprov = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }

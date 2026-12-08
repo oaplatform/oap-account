@@ -24,6 +24,8 @@ dependencies {
     api("oap:oap-storage:$oap")
     api("oap:oap-storage-mongo:$oap")
 
+    implementation(libs.bcprov)
+
     testImplementation("oap:oap-ws-test:$oap")
     testImplementation("oap:oap-stdlib-test:$oap")
 }

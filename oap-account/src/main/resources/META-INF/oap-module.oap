@@ -55,10 +55,42 @@ services:
     }
   }
 
+  # password hashing of the user storage
+  # default: Argon2id only, legacy MD5 hashes do not match
+  # to accept legacy MD5 hashes and rehash them to Argon2id on login:
+  #   password-hasher-argon2id.enabled = false
+  #   password-hasher-argon2id-md5-migration.enabled = true
+  #   password-hasher = <modules.oap-account.password-hasher-argon2id-md5-migration>
+  password-hasher {
+    abstract = true
+    implementation = oap.ws.account.PasswordHasher
+    default = <modules.this.password-hasher-argon2id>
+  }
+
+  password-hasher-argon2id {
+    implementation = oap.ws.account.Argon2idPasswordHasher
+    parameters {
+      memory = 19456
+      iterations = 2
+      parallelism = 1
+    }
+  }
+
+  password-hasher-argon2id-md5-migration {
+    enabled = false
+    implementation = oap.ws.account.Argon2idMd5MigrationPasswordHasher
+    parameters {
+      memory = 19456
+      iterations = 2
+      parallelism = 1
+    }
+  }
+
   user-storage {
     implementation = oap.ws.account.UserStorage
     parameters {
       godMode = <modules.this.god-mode>
+      passwordHasher = <modules.this.password-hasher>
       transactionLogSize = 4096
     }
     supervision.supervise = true

@@ -29,17 +29,49 @@ import static oap.storage.Storage.Lock.SERIALIZED;
 @Slf4j
 public class UserStorage extends MemoryStorage<String, UserData> implements UserService {
     private final GodMode godMode;
+    private final PasswordHasher passwordHasher;
 
     /**
-     * @param godMode the god mode user id/email is reserved: it cannot be stored
+     * @param godMode        the god mode user id/email is reserved: it cannot be stored
+     * @param passwordHasher hashes and verifies {@link User#password}
      */
-    public UserStorage( int transactionLogSize, GodMode godMode ) {
+    public UserStorage( int transactionLogSize, GodMode godMode, PasswordHasher passwordHasher ) {
         super( Identifier.<UserData>forId( u -> u.user.id, ( o, id ) -> o.user.id = id )
             .suggestion( u -> u.user.email )
             .options( Identifier.Option.COMPACT )
             .build(), SERIALIZED, transactionLogSize );
 
         this.godMode = Objects.requireNonNull( godMode );
+        this.passwordHasher = Objects.requireNonNull( passwordHasher );
+    }
+
+    /**
+     * @return {@code null} for {@code null}, otherwise a new hash of the password
+     */
+    public String hashPassword( @Nullable String password ) {
+        return password != null ? passwordHasher.hash( password ) : null;
+    }
+
+    /**
+     * Password check of a not banned, confirmed user. After a successful check a hash that
+     * {@link PasswordHasher#needsRehash(String) needs rehash} (legacy algorithm, outdated parameters)
+     * is replaced with a new one.
+     */
+    public Optional<UserData> authenticate( String idOrEmail, String password ) {
+        Optional<UserData> authenticated = get( idOrEmail ).filter( u -> u.authenticate( password, passwordHasher ) );
+
+        authenticated
+            .filter( u -> passwordHasher.needsRehash( u.user.password ) )
+            .ifPresent( u -> {
+                String hash = passwordHasher.hash( password );
+                update( u.getId(), user -> {
+                    user.user.password = hash;
+                    return user;
+                }, u.getEmail() );
+                log.info( "password of user {} rehashed", u.getId() );
+            } );
+
+        return authenticated.flatMap( u -> get( u.getId() ) );
     }
 
     public Optional<Metadata<UserData>> addAccountToUser( String idOrEmail, String organizationId, String accountId, String changedBy ) {
@@ -76,7 +108,7 @@ public class UserStorage extends MemoryStorage<String, UserData> implements User
             throw new IllegalArgumentException( "user: " + user.email + " is already registered" );
         }
 
-        user.password = User.encrypt( user.password );
+        user.password = hashPassword( user.password );
         store( new UserData( user, roles ), changedBy );
 
         return getMetadata( user.id ).orElseThrow();
@@ -113,7 +145,11 @@ public class UserStorage extends MemoryStorage<String, UserData> implements User
     }
 
     public Optional<Metadata<UserData>> passwd( String idOrEmail, String password, String changedBy ) {
-        update( idOrEmail, user -> user.encryptPassword( password ), changedBy );
+        String hash = hashPassword( password );
+        update( idOrEmail, user -> {
+            user.user.password = hash;
+            return user;
+        }, changedBy );
 
         return getMetadata( idOrEmail );
     }

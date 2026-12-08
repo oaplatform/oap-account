@@ -86,3 +86,35 @@ Notes:
 - a restart invalidates all god tokens;
 - `GET /user/current` and "own record" operations (password, TFA, API key) are not available for god;
 - the UI page with the challenge form is implemented by the consuming application.
+
+## Password hashing
+
+`User.password` holds an **Argon2id** hash in the PHC string format
+`$argon2id$v=19$m=<memory KiB>,t=<iterations>,p=<parallelism>$<salt>$<hash>` (random 16-byte salt, 32-byte hash).
+The parameters are stored in the hash: changing them does not break existing passwords, an outdated hash is
+replaced with a new one on the next successful login.
+
+Hashing is the abstract service `password-hasher` (`oap.ws.account.PasswordHasher`) used by `user-storage`:
+
+| service                                  | enabled | description                                                            |
+|------------------------------------------|---------|------------------------------------------------------------------------|
+| `password-hasher-argon2id`               | yes     | **default**: Argon2id only, legacy MD5 hashes **do not match**         |
+| `password-hasher-argon2id-md5-migration` | no      | Argon2id + legacy unsalted MD5; an MD5 hash is rehashed on login       |
+
+Parameters of both: `memory = 19456` (KiB), `iterations = 2`, `parallelism = 1` (OWASP minimum for Argon2id).
+
+**Upgrading from a version with MD5 hashes**: with the default service, users whose password is still an MD5 hash
+cannot log in (only password recovery helps). To convert them on login, switch the service in the application config:
+
+```hocon
+services {
+  oap-account {
+    password-hasher-argon2id.enabled = false
+    password-hasher-argon2id-md5-migration.enabled = true
+    password-hasher = <modules.oap-account.password-hasher-argon2id-md5-migration>
+  }
+}
+```
+
+Once all active users have logged in (no `password` without the `$argon2id$` prefix left in the `users` collection),
+switch back to the default.
