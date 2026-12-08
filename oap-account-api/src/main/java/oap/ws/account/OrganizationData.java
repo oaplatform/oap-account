@@ -10,12 +10,12 @@ import com.fasterxml.jackson.annotation.JsonAnyGetter;
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
 import oap.id.Identifier;
 import oap.json.properties.PropertiesDeserializer;
 import oap.util.AssocList;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 import javax.annotation.concurrent.NotThreadSafe;
 import java.io.Serial;

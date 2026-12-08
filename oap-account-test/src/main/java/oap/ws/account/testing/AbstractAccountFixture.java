@@ -38,7 +38,7 @@ import oap.ws.account.OrganizationStorage;
 import oap.ws.account.User;
 import oap.ws.account.UserData;
 import oap.ws.account.UserStorage;
-import oap.ws.account.testing.migration.DefaultOrgAdminUnit;
+import oap.ws.account.testing.migration._0001__DefaultOrgAdminUnit;
 import oap.ws.sso.UserProvider;
 
 import java.util.Map;
@@ -51,7 +51,6 @@ import static oap.io.Resources.urlOrThrow;
  * <ul>
  *     <li>mongo.* - {@link oap.storage.mongo.MongoFixture}</li>
  *     <li>SESSION_MANAGER_EXPIRATION_TIME</li>
- *     <li>MONGO_MIGRATIONS_PACKAGE</li>
  *     <li>DEFAULT_SYSTEM_ADMIN_EMAIL</li>
  *     <li>DEFAULT_SYSTEM_ADMIN_PASSWORD</li>
  *     <li>DEFAULT_SYSTEM_ADMIN_FIRST_NAME</li>
@@ -85,10 +84,14 @@ public abstract class AbstractAccountFixture<Self extends AbstractAccountFixture
         define( "SESSION_MANAGER_EXPIRATION_TIME", "24h" );
     }
 
+    /**
+     * @deprecated Mongock was replaced by Flamingock: changes are discovered at compile time (flamingock-processor +
+     * {@code @EnableFlamingock} with a unique stage name in the module that contains them) and every change on the
+     * classpath is applied. The package is ignored.
+     */
+    @Deprecated
     @SuppressWarnings( "unchecked" )
     public Self withMigration( String migrationPackage ) {
-        define( "MONGO_MIGRATIONS_PACKAGE", migrationPackage );
-
         return ( Self ) this;
     }
 
@@ -285,8 +288,8 @@ public abstract class AbstractAccountFixture<Self extends AbstractAccountFixture
         for( UserData userData : userStorage ) {
             String id = userData.getId();
             String email = userData.getEmail();
-            if( DefaultOrgAdminUnit.SYSTEMADMIN_EMAIL.equalsIgnoreCase( email )
-                || DefaultOrgAdminUnit.ORGADMIN_EMAIL.equalsIgnoreCase( email )
+            if( _0001__DefaultOrgAdminUnit.SYSTEMADMIN_EMAIL.equalsIgnoreCase( email )
+                || _0001__DefaultOrgAdminUnit.ORGADMIN_EMAIL.equalsIgnoreCase( email )
                 || userStorage.defaultSystemAdminEmail.equalsIgnoreCase( email ) ) {
                 continue;
             }

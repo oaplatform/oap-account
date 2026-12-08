@@ -1,0 +1,38 @@
+# No oap-dependencies BOM: transitive versions come from the published oap POMs,
+# every library used directly in this repository has an explicit version here.
+
+[versions]
+java = "25"
+gradle-checkstyle = "10.24.0"
+lombok = "1.18.46"
+interp4j = "2.0.0_jre21"
+
+# OAP framework: all oap:* dependencies (modules use "oap:<artifactId>:${libs.versions.oap.get()}")
+oap = "25.16.4"
+
+restfb = "2026.9.0"
+google-api-client = "2.9.1"
+google-oauth-client = "1.39.0"
+auth0 = "5.4.0"
+java-jwt = "4.4.0"
+awssdk = "2.40.5"
+gson = "2.13.2"
+flamingock = "1.4.5"
+
+[libraries]
+lombok = { module = "org.projectlombok:lombok", version.ref = "lombok" }
+interp4j-core = { module = "dev.khbd.interp4j:interp4j-core", version.ref = "interp4j" }
+interp4j-processor = { module = "dev.khbd.interp4j:interp4j-processor", version.ref = "interp4j" }
+
+restfb = { module = "com.restfb:restfb", version.ref = "restfb" }
+google-api-client = { module = "com.google.api-client:google-api-client", version.ref = "google-api-client" }
+google-oauth-client-jetty = { module = "com.google.oauth-client:google-oauth-client-jetty", version.ref = "google-oauth-client" }
+auth0 = { module = "com.auth0:auth0", version.ref = "auth0" }
+# auth0 is published with Gradle module metadata: java-jwt is runtime-only there, but Auth0Provider uses it directly
+java-jwt = { module = "com.auth0:java-jwt", version.ref = "java-jwt" }
+awssdk-cognitoidentity = { module = "software.amazon.awssdk:cognitoidentity", version.ref = "awssdk" }
+awssdk-cognitoidentityprovider = { module = "software.amazon.awssdk:cognitoidentityprovider", version.ref = "awssdk" }
+awssdk-secretsmanager = { module = "software.amazon.awssdk:secretsmanager", version.ref = "awssdk" }
+gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
+# compile-time discovery of the Flamingock (Mongo migration) changes
+flamingock-processor = { module = "io.flamingock:flamingock-processor", version.ref = "flamingock" }
