@@ -74,6 +74,18 @@ public class SecureWSHelper {
                 .isHttpOnly() );
     }
 
+    public static void assertGodModeLogin( String challenge, String password, int port ) {
+        assertPost( httpUrl( port, "/auth/god-mode" ),
+            String.format( "{\"challenge\": \"%s\", \"password\": \"%s\"}", challenge, password ), Http.ContentType.APPLICATION_JSON )
+            .hasCode( Http.StatusCode.OK )
+            .containsCookie( AUTHENTICATION_KEY, cookie -> assertCookie( cookie )
+                .hasPath( "/" )
+                .isHttpOnly() )
+            .containsCookie( REFRESH_TOKEN_KEY, cookie -> assertCookie( cookie )
+                .hasPath( "/" )
+                .isHttpOnly() );
+    }
+
     public static void assertTfaRequiredLogin( String login, String password, int port ) {
         assertPost( httpUrl( port, "/auth/login" ), "{  \"email\": \"" + login + "\",  \"password\": \"" + password + "\"}" )
             .hasCode( Http.StatusCode.BAD_REQUEST )

@@ -34,6 +34,7 @@ import oap.storage.Storage;
 import oap.storage.mongo.MongoFixture;
 import oap.testng.TestDirectoryFixture;
 import oap.ws.account.AccountMailman;
+import oap.ws.account.GodMode;
 import oap.ws.account.OrganizationStorage;
 import oap.ws.account.User;
 import oap.ws.account.UserData;
@@ -51,12 +52,7 @@ import static oap.io.Resources.urlOrThrow;
  * <ul>
  *     <li>mongo.* - {@link oap.storage.mongo.MongoFixture}</li>
  *     <li>SESSION_MANAGER_EXPIRATION_TIME</li>
- *     <li>DEFAULT_SYSTEM_ADMIN_EMAIL</li>
- *     <li>DEFAULT_SYSTEM_ADMIN_PASSWORD</li>
- *     <li>DEFAULT_SYSTEM_ADMIN_FIRST_NAME</li>
- *     <li>DEFAULT_SYSTEM_ADMIN_LAST_NAME</li>
- *     <li>DEFAULT_SYSTEM_ADMIN_ROLES</li>
- *     <li>DEFAULT_SYSTEM_READ_ONLY</li>
+ *     <li>GOD_MODE_ENABLED</li>
  *     <li>DEFAULT_ORGANIZATION_ID</li>
  *     <li>DEFAULT_ORGANIZATION_NAME</li>
  *     <li>DEFAULT_ORGANIZATION_DESCRIPTION</li>
@@ -72,7 +68,10 @@ public abstract class AbstractAccountFixture<Self extends AbstractAccountFixture
     public static final String DEFAULT_ORGANIZATION_ID = "DFLT";
     public static final String DEFAULT_ORGANIZATION_ADMIN_EMAIL = "orgadmin@admin.com";
     public static final String SYSTEM_ORGANIZATION_ADMIN_EMAIL = "systemadmin@admin.com";
-    public static final String DEFAULT_ADMIN_EMAIL = "xenoss@xenoss.io";
+    /**
+     * Test system admin, seeded by {@link _0001__DefaultOrgAdminUnit}.
+     */
+    public static final String DEFAULT_ADMIN_EMAIL = _0001__DefaultOrgAdminUnit.ADMIN_EMAIL;
     public static final User ORG_ADMIN_USER = new User( null, "org@admin.com", "Joe", "Haserton", DEFAULT_PASSWORD, true );
     public static final User REGULAR_USER = new User( null, "user@admin.com", "Joe", "Epstein", DEFAULT_PASSWORD, true );
 
@@ -112,6 +111,17 @@ public abstract class AbstractAccountFixture<Self extends AbstractAccountFixture
     @SuppressWarnings( "unchecked" )
     public Self assertSystemAdminLogin() {
         assertLogin( SYSTEM_ORGANIZATION_ADMIN_EMAIL, DEFAULT_PASSWORD );
+
+        return ( Self ) this;
+    }
+
+    /**
+     * Creates a god mode challenge in-process and logs in with it via {@code POST /auth/god-mode}.
+     */
+    @SuppressWarnings( "unchecked" )
+    public Self assertGodModeLogin() {
+        GodMode.Challenge challenge = godMode().challenge();
+        SecureWSHelper.assertGodModeLogin( challenge.id(), challenge.password(), defaultHttpPort() );
 
         return ( Self ) this;
     }
@@ -207,6 +217,10 @@ public abstract class AbstractAccountFixture<Self extends AbstractAccountFixture
         return service( "oap-account", UserStorage.class );
     }
 
+    public GodMode godMode() {
+        return service( "oap-account", GodMode.class );
+    }
+
     public AccountMailman accountMailman() {
         return service( "oap-account", AccountMailman.class );
     }
@@ -219,14 +233,19 @@ public abstract class AbstractAccountFixture<Self extends AbstractAccountFixture
         return HttpAsserts.httpUrl( defaultHttpPort(), url );
     }
 
+    /**
+     * @deprecated the default system admin was replaced by god mode ({@link GodMode}). The test admin
+     * {@link #DEFAULT_ADMIN_EMAIL} is seeded by the {@link _0001__DefaultOrgAdminUnit} Flamingock change. No-op.
+     */
+    @Deprecated
     @SuppressWarnings( "unchecked" )
     public Self withDefaultSystemAdmin( String email, String password, String firstName, String lastName, Map<String, String> roles, boolean ro ) {
-        define( "DEFAULT_SYSTEM_ADMIN_EMAIL", email );
-        define( "DEFAULT_SYSTEM_ADMIN_PASSWORD", password );
-        define( "DEFAULT_SYSTEM_ADMIN_FIRST_NAME", firstName );
-        define( "DEFAULT_SYSTEM_ADMIN_LAST_NAME", lastName );
-        define( "DEFAULT_SYSTEM_ADMIN_ROLES", "json(" + Binder.json.marshal( roles ) + ")" );
-        define( "DEFAULT_SYSTEM_READ_ONLY", ro );
+        return ( Self ) this;
+    }
+
+    @SuppressWarnings( "unchecked" )
+    public Self withGodMode( boolean enabled ) {
+        define( "GOD_MODE_ENABLED", enabled );
 
         return ( Self ) this;
     }
@@ -290,7 +309,7 @@ public abstract class AbstractAccountFixture<Self extends AbstractAccountFixture
             String email = userData.getEmail();
             if( _0001__DefaultOrgAdminUnit.SYSTEMADMIN_EMAIL.equalsIgnoreCase( email )
                 || _0001__DefaultOrgAdminUnit.ORGADMIN_EMAIL.equalsIgnoreCase( email )
-                || userStorage.defaultSystemAdminEmail.equalsIgnoreCase( email ) ) {
+                || DEFAULT_ADMIN_EMAIL.equalsIgnoreCase( email ) ) {
                 continue;
             }
 

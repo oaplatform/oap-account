@@ -47,9 +47,11 @@ public class JwtUserAuthenticator implements Authenticator {
     private final JWTExtractor jwtExtractor;
     private final UserProvider userProvider;
     private final UserStorage userStorage;
+    private final GodMode godMode;
 
-    public JwtUserAuthenticator( UserStorage userStorage, UserProvider userProvider, JwtTokenGenerator jwtTokenGenerator, JWTExtractor jwtExtractor ) {
+    public JwtUserAuthenticator( UserStorage userStorage, GodMode godMode, UserProvider userProvider, JwtTokenGenerator jwtTokenGenerator, JWTExtractor jwtExtractor ) {
         this.userStorage = userStorage;
+        this.godMode = Objects.requireNonNull( godMode );
         this.userProvider = Objects.requireNonNull( userProvider );
         this.jwtTokenGenerator = Objects.requireNonNull( jwtTokenGenerator );
         this.jwtExtractor = Objects.requireNonNull( jwtExtractor );
@@ -119,11 +121,24 @@ public class JwtUserAuthenticator implements Authenticator {
         Authentication.Token accessToken = jwtTokenGenerator.generateAccessToken( user );
         Authentication.Token refreshToken = jwtTokenGenerator.generateRefreshToken( user );
         log.trace( "generating authentication for user {} / {} -> {} / {}", user.getId(), user.getEmail(), accessToken, refreshToken );
-        return new Authentication( accessToken, refreshToken, Users.userMetadataToView( userStorage.getMetadata( user.getId() ).get() ) );
+        return new Authentication( accessToken, refreshToken, view( user ) );
     }
 
     private void incUserCounter( User user ) {
-        userStorage.update( user.getId(), UserData::incCounter, user.getId() );
+        if( godMode.isGod( user.getId() ) ) {
+            godMode.incCounter();
+            godMode.touch();
+        } else {
+            userStorage.update( user.getId(), UserData::incCounter, user.getId() );
+        }
+    }
+
+    private UserView view( User user ) {
+        if( godMode.isGod( user.getId() ) ) {
+            return godMode.view();
+        }
+
+        return Users.userMetadataToView( userStorage.getMetadata( user.getId() ).get() );
     }
 
     private Authentication generateTokenWithOrgId( User user, String activeOrgId ) {
@@ -132,7 +147,7 @@ public class JwtUserAuthenticator implements Authenticator {
         Authentication.Token accessToken = jwtTokenGenerator.generateAccessTokenWithActiveOrgId( user, activeOrgId );
         Authentication.Token refreshToken = jwtTokenGenerator.generateRefreshToken( user );
         log.trace( "generating authentication for user {} / {} -> {} / {}", user.getId(), user.getEmail(), accessToken, refreshToken );
-        return new Authentication( accessToken, refreshToken, Users.userMetadataToView( userStorage.getMetadata( user.getId() ).get() ) );
+        return new Authentication( accessToken, refreshToken, view( user ) );
     }
 
     public Result<Authentication, AuthenticationFailure> refreshToken( String refreshToken, Optional<String> orgId ) {
@@ -166,7 +181,7 @@ public class JwtUserAuthenticator implements Authenticator {
         var authentication = new Authentication(
             jwtTokenGenerator.generateAccessTokenWithActiveOrgId( user, activeOrgId ),
             jwtTokenGenerator.generateRefreshToken( user ),
-            Users.userMetadataToView( userStorage.getMetadata( user.getId() ).get() )
+            view( user )
         );
 
         return Result.success( authentication );
@@ -201,6 +216,10 @@ public class JwtUserAuthenticator implements Authenticator {
 
     @Override
     public void invalidate( String email ) {
-        userStorage.update( email, UserData::incCounter, email );
+        if( godMode.isGod( email ) ) {
+            godMode.incCounter();
+        } else {
+            userStorage.update( email, UserData::incCounter, email );
+        }
     }
 }
