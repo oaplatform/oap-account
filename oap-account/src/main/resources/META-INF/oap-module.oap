@@ -42,15 +42,23 @@ services:
     supervision.supervise = true
   }
 
+  god-mode {
+    implementation = oap.ws.account.GodMode
+    parameters {
+      enabled = true
+      email = "god@localhost"
+      firstName = God
+      lastName = Mode
+      roles {SYSTEM = ADMIN, DFLT = ADMIN}
+      challengeTtl = 10m
+      maxChallenges = 100
+    }
+  }
+
   user-storage {
     implementation = oap.ws.account.UserStorage
     parameters {
-      defaultSystemAdminEmail = "xenoss@xenoss.io"
-      defaultSystemAdminPassword = Xenoss123
-      defaultSystemAdminFirstName = System
-      defaultSystemAdminLastName = Admin
-      defaultSystemAdminRoles {SYSTEM = ADMIN, DFLT = ADMIN}
-      defaultSystemAdminReadOnly = true
+      godMode = <modules.this.god-mode>
       transactionLogSize = 4096
     }
     supervision.supervise = true
@@ -83,6 +91,7 @@ services:
     implementation = oap.ws.account.DefaultUserProvider
     parameters {
       userStorage = <modules.this.user-storage>
+      godMode = <modules.this.god-mode>
       jwtExtractor = <modules.this.oap-ws-sso-token-extractor>
       jwtTokenGenerator = <modules.this.jwt-token-generator>
       sessionManager = <modules.oap-ws.session-manager>
@@ -107,6 +116,7 @@ services:
     parameters {
       userProvider = <modules.this.default-user-provider>
       userStorage = <modules.this.user-storage>
+      godMode = <modules.this.god-mode>
       jwtTokenGenerator = <modules.this.jwt-token-generator>
       jwtExtractor = <modules.this.oap-ws-sso-token-extractor>
     }
@@ -176,6 +186,7 @@ services:
       userStorage = <modules.this.user-storage>
       organizationStorage = <modules.this.organization-storage>
       jwtExtractor = <modules.this.oap-ws-sso-token-extractor>
+      godMode = <modules.this.god-mode>
     }
     ws-service {
       path = admin
@@ -190,6 +201,7 @@ services:
       sessionManager = <modules.oap-ws.session-manager>
       oauthService = <modules.oap-account-social.oauth-service>
       userStorage = <modules.this.user-storage>
+      godMode = <modules.this.god-mode>
     }
     ws-service {
       path = auth

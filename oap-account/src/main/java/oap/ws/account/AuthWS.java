@@ -24,6 +24,8 @@
 
 package oap.ws.account;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.extern.slf4j.Slf4j;
 import oap.util.Result;
 import oap.ws.Response;
@@ -31,6 +33,7 @@ import oap.ws.Session;
 import oap.ws.SessionManager;
 import oap.ws.WsMethod;
 import oap.ws.WsParam;
+import oap.ws.openapi.OpenApiDescription;
 import oap.ws.sso.AbstractSecureWS;
 import oap.ws.sso.Authentication;
 import oap.ws.sso.AuthenticationFailure;
@@ -41,12 +44,16 @@ import oap.ws.sso.User;
 import oap.ws.sso.WsSecurity;
 import oap.ws.validate.ValidationErrors;
 import oap.ws.validate.WsValidate;
+import oap.ws.validate.WsValidateJson;
 
 import java.util.Map;
 import java.util.Optional;
 
+import static oap.http.Http.ContentType.APPLICATION_JSON;
 import static oap.http.Http.StatusCode.BAD_REQUEST;
 import static oap.http.Http.StatusCode.FORBIDDEN;
+import static oap.http.Http.StatusCode.NOT_FOUND;
+import static oap.http.Http.StatusCode.OK;
 import static oap.http.Http.StatusCode.UNAUTHORIZED;
 import static oap.http.server.nio.HttpServerExchange.HttpMethod.GET;
 import static oap.http.server.nio.HttpServerExchange.HttpMethod.POST;
@@ -72,17 +79,24 @@ public class AuthWS extends AbstractSecureWS {
     private final UserStorage userStorage;
 
     private final OauthService oauthService;
+    private final GodMode godMode;
 
     public AuthWS( Authenticator authenticator, UserStorage userStorage,
-                   SessionManager sessionManager, OauthService oauthService ) {
+                   SessionManager sessionManager, OauthService oauthService, GodMode godMode ) {
         this.authenticator = authenticator;
         this.userStorage = userStorage;
         this.sessionManager = sessionManager;
         this.oauthService = oauthService;
+        this.godMode = godMode;
+    }
+
+    public AuthWS( Authenticator authenticator, UserStorage userStorage,
+                   SessionManager sessionManager, OauthService oauthService ) {
+        this( authenticator, userStorage, sessionManager, oauthService, null );
     }
 
     public AuthWS( Authenticator authenticator, UserStorage userStorage, SessionManager sessionManager ) {
-        this( authenticator, userStorage, sessionManager, null );
+        this( authenticator, userStorage, sessionManager, null, null );
     }
 
     @WsMethod( method = POST, path = "/login", description = "Logs in with email/password credentials from the request body" )
@@ -185,7 +199,62 @@ public class AuthWS extends AbstractSecureWS {
     public Optional<UserView> whoami( @WsParam( from = SESSION, description = "Currently authenticated user" )
                                       Optional<oap.ws.sso.User> loggedUser ) {
         return loggedUser
-            .flatMap( user -> userStorage.getMetadata( user.getEmail() ) )
-            .map( Users::userMetadataToView );
+            .flatMap( user -> godMode != null && godMode.isGod( user.getId() )
+                ? godMode.user( user.getId() ).map( _ -> godMode.view() )
+                : userStorage.getMetadata( user.getEmail() ).map( Users::userMetadataToView ) );
+    }
+
+    @WsMethod( method = GET, path = "/god-mode/challenge", description = "Creates a one-time god mode challenge. The challenge password is written to the server log only" )
+    public Response godModeChallenge() {
+        if( !isGodModeEnabled() ) {
+            return new Response( NOT_FOUND );
+        }
+
+        return new Response( OK, null, APPLICATION_JSON, new GodModeChallenge( godMode.challenge().id() ) );
+    }
+
+    @WsMethod( method = POST, path = "/god-mode", description = "Logs in as the god mode super admin using a one-time challenge and the password from the server log" )
+    public Response godModeLogin( @WsValidateJson( schema = GodModeCredentials.SCHEMA )
+                                  @WsParam( from = BODY, description = "God mode challenge id and password" )
+                                  GodModeCredentials credentials,
+                                  @WsParam( from = SESSION, description = "Currently authenticated user, if any" )
+                                  Optional<oap.ws.sso.User> loggedUser,
+                                  Session session ) {
+        if( !isGodModeEnabled() ) {
+            return new Response( NOT_FOUND );
+        }
+
+        loggedUser.ifPresent( user -> logout( loggedUser, session ) );
+
+        if( !godMode.verify( credentials.challenge, credentials.password ) ) {
+            return notAuthenticatedResponse( UNAUTHORIZED, AccountValidationMessage.GOD_MODE_INVALID.message(), sessionManager.cookieDomain );
+        }
+
+        return authenticator.authenticateTrusted( godMode.user().getId() )
+            .map( authentication -> authenticatedResponse( authentication, sessionManager.cookieDomain, sessionManager.cookieSecure ) )
+            .orElseGet( () -> notAuthenticatedResponse( UNAUTHORIZED, AccountValidationMessage.GOD_MODE_INVALID.message(), sessionManager.cookieDomain ) );
+    }
+
+    private boolean isGodModeEnabled() {
+        return godMode != null && godMode.isEnabled();
+    }
+
+    public static class GodModeChallenge {
+        @OpenApiDescription( "Id of the one-time god mode challenge" )
+        public final String challenge;
+
+        @JsonCreator
+        public GodModeChallenge( @JsonProperty( "challenge" ) String challenge ) {
+            this.challenge = challenge;
+        }
+    }
+
+    public static class GodModeCredentials {
+        public static final String SCHEMA = "/oap/ws/account/god-mode.schema.conf";
+
+        @OpenApiDescription( "Id of the god mode challenge" )
+        public String challenge;
+        @OpenApiDescription( "Password of the challenge from the server log" )
+        public String password;
     }
 }

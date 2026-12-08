@@ -33,10 +33,12 @@ import oap.ws.sso.JwtToken;
 
 import java.net.URLEncoder;
 import java.util.List;
+import java.util.Map;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static oap.http.server.nio.HttpServerExchange.HttpMethod.DELETE;
 import static oap.http.server.nio.HttpServerExchange.HttpMethod.GET;
+import static oap.http.server.nio.HttpServerExchange.HttpMethod.POST;
 import static oap.ws.WsParam.From.PATH;
 
 @Slf4j
@@ -44,11 +46,17 @@ public class AdminWS {
     private final OrganizationStorage organizationStorage;
     private final UserStorage userStorage;
     private final JWTExtractor jwtExtractor;
+    private final GodMode godMode;
 
-    public AdminWS( OrganizationStorage organizationStorage, UserStorage userStorage, JWTExtractor jwtExtractor ) {
+    public AdminWS( OrganizationStorage organizationStorage, UserStorage userStorage, JWTExtractor jwtExtractor, GodMode godMode ) {
         this.organizationStorage = organizationStorage;
         this.userStorage = userStorage;
         this.jwtExtractor = jwtExtractor;
+        this.godMode = godMode;
+    }
+
+    public AdminWS( OrganizationStorage organizationStorage, UserStorage userStorage, JWTExtractor jwtExtractor ) {
+        this( organizationStorage, userStorage, jwtExtractor, null );
     }
 
     @SuppressWarnings( "checkstyle:UnnecessaryParentheses" )
@@ -78,10 +86,9 @@ public class AdminWS {
         organizationStorage.delete( organizationId );
     }
 
-    @WsMethod( method = DELETE, path = "/all", description = "Permanently deletes all organizations and users except the default system admin and default organization" )
+    @WsMethod( method = DELETE, path = "/all", description = "Permanently deletes all organizations and users except the default organization" )
     public void deleteAll() {
         List<String> users = userStorage.select()
-            .filter( u -> !userStorage.defaultSystemAdminEmail.equals( u.user.email ) )
             .map( u -> u.user.email )
             .toList();
 
@@ -111,5 +118,31 @@ public class AdminWS {
     public JwtToken decodeJwt( @WsParam( from = PATH, description = "JWT token to decode" )
                                String jwt ) {
         return jwtExtractor.decodeJWT( URLEncoder.encode( jwt, UTF_8 ) );
+    }
+
+    @WsMethod( method = GET, path = "/god-mode", description = "Returns whether god mode is enabled" )
+    public Map<String, Boolean> godModeStatus() {
+        return Map.of( "enabled", godMode != null && godMode.isEnabled() );
+    }
+
+    @WsMethod( method = POST, path = "/god-mode/enable", description = "Enables god mode" )
+    public Map<String, Boolean> enableGodMode() {
+        return setGodModeEnabled( true );
+    }
+
+    @WsMethod( method = POST, path = "/god-mode/disable", description = "Disables god mode: pending challenges are dropped, issued god tokens are invalidated" )
+    public Map<String, Boolean> disableGodMode() {
+        return setGodModeEnabled( false );
+    }
+
+    private Map<String, Boolean> setGodModeEnabled( boolean enabled ) {
+        if( godMode == null ) {
+            throw new IllegalStateException( "god mode is not configured" );
+        }
+
+        log.warn( "admin: set god mode enabled = {}", enabled );
+        godMode.setEnabled( enabled );
+
+        return Map.of( "enabled", godMode.isEnabled() );
     }
 }

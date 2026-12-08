@@ -54,6 +54,13 @@ public class _0001__DefaultOrgAdminUnit {
     public static final String SYSTEMADMIN_ID = Identifier.generate( SYSTEMADMIN_EMAIL, StringIdentifierBuilder.DEFAULT_ID_SIZE, _ -> false, 0, COMPACT );
     public static final String SYSTEMADMIN_PASSWORD = "Xenoss123";
 
+    /**
+     * Test system admin (was seeded by {@code UserStorage.start()} before god mode replaced the default system admin).
+     */
+    public static final String ADMIN_EMAIL = "xenoss@xenoss.io";
+    public static final String ADMIN_ID = Identifier.generate( ADMIN_EMAIL, StringIdentifierBuilder.DEFAULT_ID_SIZE, _ -> false, 0, COMPACT );
+    public static final String ADMIN_PASSWORD = "Xenoss123";
+
     @Apply
     public void apply( MongoDatabase mongoDatabase ) {
         mongoDatabase.getCollection( "users" )
@@ -90,6 +97,24 @@ public class _0001__DefaultOrgAdminUnit {
                             "apiKey", "qwfqwrqfdsgrwqewgreh4t2wrge43K"
                         ) ),
                         "roles", new Document( Map.of( "DFLT", "ORGANIZATION_ADMIN", "SYSTEM", "ADMIN" ) )
+                    ) ),
+                    "object:type", "user",
+                    "modified", DateTimeUtils.currentTimeMillis()
+                ) ), new ReplaceOptions().upsert( true ) );
+
+        mongoDatabase.getCollection( "users" )
+            .replaceOne( Filters.eq( "_id", ADMIN_ID ),
+                new Document( Map.of(
+                    "object", new Document( Map.of(
+                        "user", new Document( Map.of(
+                            "firstName", "System",
+                            "lastName", "Admin",
+                            "email", ADMIN_EMAIL,
+                            "password", User.encrypt( ADMIN_PASSWORD ),
+                            "confirmed", true,
+                            "defaultOrganization", "SYSTEM"
+                        ) ),
+                        "roles", new Document( Map.of( "DFLT", "ADMIN", "SYSTEM", "ADMIN" ) )
                     ) ),
                     "object:type", "user",
                     "modified", DateTimeUtils.currentTimeMillis()

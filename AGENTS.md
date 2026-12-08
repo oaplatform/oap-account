@@ -75,7 +75,9 @@ Services, their constructor parameters, and cross-service references are declare
 - `ws-service { path = ... }` exposes a class as an HTTP endpoint at that path; `port = httpprivate` restricts it to the internal/admin port (see `AdminWS`, `ExportDictionaryWS`).
 - `interceptors` order matters — auth/session interceptors (`oap-ws-sso-jwt-security-interceptor`, `oap-ws-sso-api-key-interceptor`, `oap-ws-sso-throttle-login-interceptor`) are composed per-endpoint here.
 - Values like JWT secrets, mail sender, Mongo crash-dump path are placeholder `"change me"` in this repo — real deployments override them; don't treat the placeholders as bugs.
-- The default system admin (`xenoss@xenoss.io`) and default organization (`DFLT`) are seeded on `UserStorage`/`OrganizationStorage` `start()` and kept in sync on every boot when their `*ReadOnly` flag is true.
+- The default organization (`DFLT`) is seeded on `OrganizationStorage.start()` and kept in sync on every boot when `defaultOrganizationReadOnly` is true.
+- There is **no default system admin** in the database. The super admin is **god mode** (`GodMode`, service `god-mode`, enabled by default): a virtual user (id `god`, email `god@localhost`, roles `{SYSTEM=ADMIN, DFLT=ADMIN}`) that is never stored. `GET /auth/god-mode/challenge` returns a one-time challenge id, its password is written to the server log only (WARN); `POST /auth/god-mode` `{challenge, password}` logs in. `DefaultUserProvider`/`JwtUserAuthenticator`/`AuthWS` resolve god through `GodMode` before `UserStorage`; `UserStorage` rejects the god id/email. Runtime switch: `AdminWS` `GET /admin/god-mode`, `POST /admin/god-mode/enable|disable` (disable drops challenges and invalidates god tokens).
+- Tests: the admin `xenoss@xenoss.io` / `Xenoss123` (`AbstractAccountFixture.DEFAULT_ADMIN_EMAIL`) is test data seeded by the `_0001__DefaultOrgAdminUnit` Flamingock change; `AbstractAccountFixture.assertGodModeLogin()` logs in as god, `withGodMode(false)` disables it.
 
 ## Web service (WS) layer conventions
 

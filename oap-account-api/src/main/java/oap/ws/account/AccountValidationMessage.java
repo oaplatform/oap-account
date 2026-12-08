@@ -47,7 +47,8 @@ public enum AccountValidationMessage implements ValidationMessage {
     USER_NOT_CONFIRMED( "OAP-ACCOUNT-135", "User is not confirmed" ),
     OUTDATED_TOKEN( "OAP-ACCOUNT-136", "an outdated version of the token" ),
     REALM_ACCESS_DENIED( "OAP-ACCOUNT-137", "user doesn't have access to realm" ),
-    PERMISSIONS_REQUIRED( "OAP-ACCOUNT-138", "user doesn't have required permissions" );
+    PERMISSIONS_REQUIRED( "OAP-ACCOUNT-138", "user doesn't have required permissions" ),
+    GOD_MODE_INVALID( "OAP-ACCOUNT-139", "God mode challenge or password is invalid" );
 
     private final String code;
     private final String message;

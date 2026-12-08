@@ -28,17 +28,19 @@ import static org.joda.time.DateTimeZone.UTC;
 @Slf4j
 public class DefaultUserProvider implements oap.ws.sso.UserProvider {
     private final UserStorage userStorage;
+    private final GodMode godMode;
     private final JWTExtractor jwtExtractor;
     private final JwtTokenGenerator jwtTokenGenerator;
     private final SessionManager sessionManager;
     private final SecurityRoles roles;
     private final boolean useOrganizationLogin;
 
-    public DefaultUserProvider( UserStorage userStorage,
+    public DefaultUserProvider( UserStorage userStorage, GodMode godMode,
                                 JWTExtractor jwtExtractor, JwtTokenGenerator jwtTokenGenerator,
                                 SessionManager sessionManager,
                                 SecurityRoles roles, boolean useOrganizationLogin ) {
         this.userStorage = userStorage;
+        this.godMode = godMode;
         this.jwtExtractor = jwtExtractor;
         this.jwtTokenGenerator = jwtTokenGenerator;
         this.sessionManager = sessionManager;
@@ -48,7 +50,16 @@ public class DefaultUserProvider implements oap.ws.sso.UserProvider {
 
     @Override
     public Optional<? extends User> getUser( String email ) {
-        return userStorage.get( email );
+        return findUser( email );
+    }
+
+    private Optional<UserData> findUser( String idOrEmail ) {
+        Optional<UserData> god = godMode.user( idOrEmail );
+        if( god.isPresent() ) {
+            return god;
+        }
+
+        return userStorage.get( idOrEmail );
     }
 
     @Override
@@ -85,8 +96,18 @@ public class DefaultUserProvider implements oap.ws.sso.UserProvider {
                     if( refreshTokenStatus == JWTExtractor.TokenStatus.VALID ) {
                         JwtToken jwtRefreshToken = jwtExtractor.decodeJWT( rt );
                         String userId = jwtRefreshToken.getUserId();
-                        Metadata<UserData> currentUserMetadata = userId != null ? userStorage.getMetadata( userId ).orElse( null ) : null;
-                        UserData currentUser = currentUserMetadata != null ? currentUserMetadata.object : null;
+                        UserData currentUser;
+                        UserView currentUserView;
+                        if( godMode.isGod( userId ) ) {
+                            currentUser = godMode.user( userId ).orElse( null );
+                            currentUserView = currentUser != null ? godMode.view() : null;
+                        } else {
+                            Metadata<UserData> currentUserMetadata =
+                                userId != null ? userStorage.getMetadata( userId ).orElse( null ) : null;
+                            currentUser = currentUserMetadata != null ? currentUserMetadata.object : null;
+                            currentUserView =
+                                currentUserMetadata != null ? Users.userMetadataToView( currentUserMetadata ) : null;
+                        }
 
                         if( currentUser == null || currentUser.getCounter() != jwtRefreshToken.getCounter() ) {
                             return Result.failure( AccountValidationMessage.OUTDATED_REFRESH_TOKEN.message() );
@@ -94,7 +115,7 @@ public class DefaultUserProvider implements oap.ws.sso.UserProvider {
 
                         Authentication.Token responseAccessToken = jwtTokenGenerator.generateAccessToken( currentUser );
                         Authentication.Token responseRefreshAccessToken = jwtTokenGenerator.generateRefreshToken( currentUser );
-                        Authentication authentication = new Authentication( responseAccessToken, responseRefreshAccessToken, Users.userMetadataToView( currentUserMetadata ) );
+                        Authentication authentication = new Authentication( responseAccessToken, responseRefreshAccessToken, currentUserView );
 
                         responseAccessCookie = Optional.of( SSO.createAccessAndRefreshTokensFromRefreshToken( authentication, sessionManager.cookieDomain, sessionManager.cookieSecure ) );
                         token = responseAccessToken.jwt;
@@ -125,7 +146,7 @@ public class DefaultUserProvider implements oap.ws.sso.UserProvider {
             return Result.failure( AccountValidationMessage.JWT_TOKEN_EMPTY.message() );
         }
 
-        UserData userData = userStorage.get( idOrEmail ).orElse( null );
+        UserData userData = findUser( idOrEmail ).orElse( null );
 
         if( userData == null ) {
             return Result.failure( AccountValidationMessage.LOGIN_USER_NOT_FOUND.message() );
@@ -151,11 +172,15 @@ public class DefaultUserProvider implements oap.ws.sso.UserProvider {
             }
         }
 
-        userStorage.update( userData.getId(), ud -> {
-            ud.lastAccess = DateTime.now( UTC );
+        if( godMode.isGod( userData.getId() ) ) {
+            godMode.touch();
+        } else {
+            userStorage.update( userData.getId(), ud -> {
+                ud.lastAccess = DateTime.now( UTC );
 
-            return ud;
-        }, userData.getEmail() );
+                return ud;
+            }, userData.getEmail() );
+        }
 
         return Result.success( new UserWithCookies( userData, responseAccessCookie.map( c -> c.accessToken ), responseAccessCookie.map( c -> c.refreshToken ) ) );
     }
@@ -177,6 +202,11 @@ public class DefaultUserProvider implements oap.ws.sso.UserProvider {
 
     @Override
     public Result<? extends User, AuthenticationFailure> getAuthenticated( String idOrEmail, String password, Optional<String> tfaCode ) {
+        if( godMode.isGod( idOrEmail ) ) {
+            log.warn( "god mode user cannot log in with a password" );
+            return Result.failure( UNAUTHENTICATED );
+        }
+
         Optional<UserData> authenticated = userStorage.get( idOrEmail )
             .filter( u -> u.authenticate( password ) );
 
@@ -186,6 +216,11 @@ public class DefaultUserProvider implements oap.ws.sso.UserProvider {
     @Override
     public Result<? extends User, AuthenticationFailure>
     getAuthenticated( String idOrEmail, Optional<String> tfaCode ) {
+        if( godMode.isGod( idOrEmail ) ) {
+            log.warn( "god mode user cannot log in with an external token" );
+            return Result.failure( UNAUTHENTICATED );
+        }
+
         Optional<UserData> authenticated = userStorage.get( idOrEmail );
         return getAuthenticationResult( idOrEmail, tfaCode, authenticated );
     }

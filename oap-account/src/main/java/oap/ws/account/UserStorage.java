@@ -18,6 +18,7 @@ import javax.annotation.Nonnull;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -27,65 +28,18 @@ import static oap.storage.Storage.Lock.SERIALIZED;
 
 @Slf4j
 public class UserStorage extends MemoryStorage<String, UserData> implements UserService {
-    public final String defaultSystemAdminEmail;
-    public final String defaultSystemAdminPassword;
-    public final String defaultSystemAdminFirstName;
-    public final String defaultSystemAdminLastName;
-    public final Map<String, String> defaultSystemAdminRoles;
-    public final boolean defaultSystemAdminReadOnly;
+    private final GodMode godMode;
 
     /**
-     * @param defaultSystemAdminEmail     default user email
-     * @param defaultSystemAdminPassword  default user password
-     * @param defaultSystemAdminFirstName default user first name
-     * @param defaultSystemAdminLastName  default user last name
-     * @param defaultSystemAdminRoles     default user roles map ( hocon/json format )
-     * @param defaultSystemAdminReadOnly  if true, the storage modifies the default user to the default values on startup
+     * @param godMode the god mode user id/email is reserved: it cannot be stored
      */
-    public UserStorage( int transactionLogSize,
-                        String defaultSystemAdminEmail,
-                        String defaultSystemAdminPassword,
-                        String defaultSystemAdminFirstName,
-                        String defaultSystemAdminLastName,
-                        Map<String, String> defaultSystemAdminRoles,
-                        boolean defaultSystemAdminReadOnly ) {
+    public UserStorage( int transactionLogSize, GodMode godMode ) {
         super( Identifier.<UserData>forId( u -> u.user.id, ( o, id ) -> o.user.id = id )
             .suggestion( u -> u.user.email )
             .options( Identifier.Option.COMPACT )
             .build(), SERIALIZED, transactionLogSize );
 
-        this.defaultSystemAdminEmail = defaultSystemAdminEmail;
-        this.defaultSystemAdminPassword = defaultSystemAdminPassword;
-        this.defaultSystemAdminFirstName = defaultSystemAdminFirstName;
-        this.defaultSystemAdminLastName = defaultSystemAdminLastName;
-        this.defaultSystemAdminRoles = defaultSystemAdminRoles;
-        this.defaultSystemAdminReadOnly = defaultSystemAdminReadOnly;
-    }
-
-    public void start() {
-        log.info( "default email {} firstName {} lastName {} roles {} ro {}",
-            defaultSystemAdminEmail, defaultSystemAdminFirstName, defaultSystemAdminLastName, defaultSystemAdminRoles, defaultSystemAdminReadOnly );
-
-        update( defaultSystemAdminEmail, u -> {
-            if( defaultSystemAdminReadOnly ) {
-                u.user.email = defaultSystemAdminEmail;
-                u.user.encryptPassword( defaultSystemAdminPassword );
-                u.user.firstName = defaultSystemAdminFirstName;
-                u.user.lastName = defaultSystemAdminLastName;
-                u.user.confirmed = true;
-                u.roles.clear();
-                u.roles.putAll( defaultSystemAdminRoles );
-                u.user.defaultOrganization = defaultSystemAdminRoles.keySet().stream().findAny().get();
-            }
-
-            return u;
-        }, () -> {
-            User user = new oap.ws.account.User( null, defaultSystemAdminEmail, defaultSystemAdminFirstName, defaultSystemAdminLastName, defaultSystemAdminPassword, true );
-            user.encryptPassword( defaultSystemAdminPassword );
-
-            user.defaultOrganization = defaultSystemAdminRoles.keySet().stream().findAny().get();
-            return new UserData( user, defaultSystemAdminRoles );
-        }, MODIFIED_BY_SYSTEM );
+        this.godMode = Objects.requireNonNull( godMode );
     }
 
     public Optional<Metadata<UserData>> addAccountToUser( String idOrEmail, String organizationId, String accountId, String changedBy ) {
@@ -113,6 +67,8 @@ public class UserStorage extends MemoryStorage<String, UserData> implements User
     public Metadata<UserData> createUser( User user, Map<String, String> roles, String changedBy ) {
         log.debug( "createUser user {} roles {}", user, roles );
         user.email = StringUtils.toRootLowerCase( user.email );
+
+        checkReserved( user.email );
 
         Metadata<UserData> metadata = getMetadataNullable( user.email );
 
@@ -259,6 +215,11 @@ public class UserStorage extends MemoryStorage<String, UserData> implements User
 
     @Override
     public UserData store( @Nonnull UserData userData, String modifiedBy ) throws EmailDuplicateException {
+        checkReserved( userData.getEmail() );
+        if( userData.getId() != null ) {
+            checkReserved( userData.getId() );
+        }
+
         if( userData.getId() == null ) {
             UserData existUserData = select()
                 .filter( ud -> ud.getEmail().equalsIgnoreCase( userData.getEmail() ) )
@@ -270,5 +231,11 @@ public class UserStorage extends MemoryStorage<String, UserData> implements User
         }
 
         return super.store( userData, modifiedBy );
+    }
+
+    private void checkReserved( String idOrEmail ) {
+        if( godMode.isGod( idOrEmail ) ) {
+            throw new IllegalArgumentException( "user: " + idOrEmail + " is reserved" );
+        }
     }
 }
