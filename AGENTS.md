@@ -106,8 +106,6 @@ Always use the `intellij-index` MCP server when applicable for:
 Always use the `intellij` MCP server when applicable for:
 - **Glob** - Use `search_file` (glob pattern match) for fast file pattern matching to locate files within the project.
 - **Grep** - Use `search_text` for fast content search within the project.
-- **Read** - Use `read_file` to read file contents (also reads inside jars/jrt and decompiles classes).
-- **Write/Edit** - Use `create_new_file` for new files, `apply_patch` (apply_patch or unified-diff format) to edit existing files.
 - **Diagnostics** - Use `get_file_problems` / `lint_files` for inspection-based errors/warnings on specific files.
 - After edit file always use Formatting tool `reformat_file`, exclude *.oap files
 
